@@ -106,10 +106,10 @@ function mirrorPosition(
     : { x: position.x, y: pageSize.height - position.y - dimensions.height };
 }
 
-function wrapDefinition(definition: string, maxCharacters: number): string[] {
+function wrapText(text: string, maxCharacters: number): string[] {
   const lines: string[] = [];
   let line = '';
-  for (const word of definition.replaceAll('/', '; ').split(/\s+/).filter(Boolean)) {
+  for (const word of text.replaceAll('/', '; ').split(/\s+/).filter(Boolean)) {
     let remaining = word;
     while (remaining.length > maxCharacters) {
       if (line) {
@@ -170,9 +170,32 @@ function cardMarkup(
     return border + hanziMarkup;
   }
 
-  const pinyinFontSize = Math.min(30, Math.max(16, dimensions.width * 0.14));
+  let pinyinFontSize = Math.min(30, Math.max(14, dimensions.width * 0.14));
+  let pinyinLines = wrapText(
+    entry.pinyinAccented,
+    Math.max(8, Math.floor(dimensions.width / (pinyinFontSize * 0.55))),
+  );
+  while (
+    pinyinLines.length * pinyinFontSize * 1.15 > dimensions.height * 0.2 &&
+    pinyinFontSize > 10
+  ) {
+    pinyinFontSize -= 1;
+    pinyinLines = wrapText(
+      entry.pinyinAccented,
+      Math.max(8, Math.floor(dimensions.width / (pinyinFontSize * 0.55))),
+    );
+  }
+  const pinyinLineHeight = pinyinFontSize * 1.15;
+  const pinyinStartY =
+    position.y + dimensions.height * 0.3 - ((pinyinLines.length - 1) * pinyinLineHeight) / 2;
+  const pinyinMarkup = pinyinLines
+    .map(
+      (line, index) =>
+        `<tspan x="${centerX}" dy="${index === 0 ? 0 : pinyinLineHeight}">${escapeXml(line)}</tspan>`,
+    )
+    .join('');
   let definitionFontSize = Math.min(18, Math.max(9, dimensions.width * 0.08));
-  let lines = wrapDefinition(
+  let lines = wrapText(
     entry.definition,
     Math.max(12, Math.floor(dimensions.width / (definitionFontSize * 0.55))),
   );
@@ -181,7 +204,7 @@ function cardMarkup(
     definitionFontSize > 8
   ) {
     definitionFontSize -= 1;
-    lines = wrapDefinition(
+    lines = wrapText(
       entry.definition,
       Math.max(12, Math.floor(dimensions.width / (definitionFontSize * 0.55))),
     );
@@ -197,8 +220,8 @@ function cardMarkup(
     .join('');
   return (
     border +
-    `<text x="${centerX}" y="${position.y + dimensions.height * 0.3}" text-anchor="middle" ` +
-    `class="pinyin" font-size="${pinyinFontSize}">${escapeXml(entry.pinyinAccented)}</text>` +
+    `<text x="${centerX}" y="${pinyinStartY}" text-anchor="middle" ` +
+    `class="pinyin" font-size="${pinyinFontSize}">${pinyinMarkup}</text>` +
     `<text x="${centerX}" y="${definitionStartY}" text-anchor="middle" ` +
     `class="definition" font-size="${definitionFontSize}">${definitionMarkup}</text>`
   );
