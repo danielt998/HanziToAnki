@@ -17,6 +17,7 @@ export interface PosterOptions {
 const CELL_WIDTH = 220;
 const CELL_HEIGHT = 100;
 const LEFT_MARGIN = 100;
+const BOTTOM_PADDING = 24;
 const TARGET_ASPECT_RATIO = Math.sqrt(2);
 const MAX_DEFINITION_LENGTH = 35;
 const OUTPUT_SCALE = 3;
@@ -60,7 +61,7 @@ export function createPosterSvg(
 
   const rowCount = entries.length === 0 ? 1 : row + 1;
   const gridWidth = LEFT_MARGIN + columnCount * CELL_WIDTH;
-  const gridHeight = rowCount * CELL_HEIGHT;
+  const gridHeight = rowCount * CELL_HEIGHT + BOTTOM_PADDING;
   const width = Math.max(gridWidth, Math.ceil(gridHeight * TARGET_ASPECT_RATIO));
   const height = Math.ceil(width / TARGET_ASPECT_RATIO);
   const text = placements
