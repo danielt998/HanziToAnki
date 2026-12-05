@@ -25,6 +25,7 @@
     "fflate": "^0.8.3",
     "jieba-wasm": "^2.4.0",
     "lucide-react": "^1.70.0",
+    "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sql.js": "^1.15.2"
