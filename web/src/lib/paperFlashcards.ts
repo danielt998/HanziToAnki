@@ -34,6 +34,7 @@ const MIN_PAGE_GAP = 12;
 const RASTER_SCALE = 3;
 const CARD_ASPECT_RATIO = 5 / 3;
 const CARD_COUNT_OPTIONS = [1, 2, 4, 6, 8] as const;
+const PINYIN_HORIZONTAL_PADDING = 32;
 
 function escapeXml(value: string): string {
   return value
@@ -173,7 +174,10 @@ function cardMarkup(
   let pinyinFontSize = Math.min(30, Math.max(14, dimensions.width * 0.14));
   let pinyinLines = wrapText(
     entry.pinyinAccented,
-    Math.max(8, Math.floor(dimensions.width / (pinyinFontSize * 0.55))),
+    Math.max(
+      8,
+      Math.floor((dimensions.width - PINYIN_HORIZONTAL_PADDING) / (pinyinFontSize * 0.6)),
+    ),
   );
   while (
     pinyinLines.length * pinyinFontSize * 1.15 > dimensions.height * 0.2 &&
@@ -182,7 +186,10 @@ function cardMarkup(
     pinyinFontSize -= 1;
     pinyinLines = wrapText(
       entry.pinyinAccented,
-      Math.max(8, Math.floor(dimensions.width / (pinyinFontSize * 0.55))),
+      Math.max(
+        8,
+        Math.floor((dimensions.width - PINYIN_HORIZONTAL_PADDING) / (pinyinFontSize * 0.6)),
+      ),
     );
   }
   const pinyinLineHeight = pinyinFontSize * 1.15;
