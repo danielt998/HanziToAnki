@@ -20,9 +20,10 @@ const LEFT_MARGIN = 100;
 const TARGET_ASPECT_RATIO = Math.sqrt(2);
 const MAX_DEFINITION_LENGTH = 35;
 const OUTPUT_SCALE = 3;
+const TWO_SLOT_WORD_LENGTH = 5;
 
 function slotCount(word: string): number {
-  return word.length > 4 ? 2 : 1;
+  return Array.from(word).length >= TWO_SLOT_WORD_LENGTH ? 2 : 1;
 }
 
 function escapeXml(value: string): string {
