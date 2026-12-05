@@ -6,6 +6,7 @@ import { downloadFile, generateAnkiTsv, type HanziExportType } from '../lib/anki
 import { type DictStatus, dictionaryService } from '../lib/dictionary';
 import { getHskBadgeClasses } from '../lib/hskHelper';
 import {
+  type CardOrientation,
   type CardSize,
   type DuplexFlip,
   generatePaperFlashcardPdf,
@@ -43,6 +44,7 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const [paperSize, setPaperSize] = useState<PaperSize>('letter');
   const [duplexFlip, setDuplexFlip] = useState<DuplexFlip>('long');
   const [cardSize, setCardSize] = useState<CardSize>('index3x5');
+  const [cardOrientation, setCardOrientation] = useState<CardOrientation>('horizontal');
   const [printMethod, setPrintMethod] = useState<PrintMethod>('fold');
   const [posterPinyin, setPosterPinyin] = useState<boolean>(true);
   const [posterDefinitions, setPosterDefinitions] = useState<boolean>(true);
@@ -129,6 +131,7 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
         duplexFlip,
         cardSize,
         printMethod,
+        cardOrientation,
       );
       downloadFile(pdf, 'paper-flashcards_hanziToAnki.pdf', 'application/pdf');
       setPaperStatus(
@@ -362,7 +365,7 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             Choose a card layout and a safe one-sided fold-and-glue or duplex printing method.
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
             Card Size
             <select
@@ -374,6 +377,18 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
               <option value="index3x5">3×5 Index Card</option>
               <option value="business">Business Card</option>
               <option value="postcard">Postcard</option>
+            </select>
+          </label>
+          <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
+            Orientation
+            <select
+              id="card-orientation-select"
+              value={cardOrientation}
+              onChange={(e) => setCardOrientation(e.target.value as CardOrientation)}
+              className="mt-1.5 w-full rounded-xl border border-paper-border bg-paper-light p-2.5 text-xs font-semibold text-chinese-ink outline-none focus:ring-1 focus:ring-chinese-red dark:border-paper-borderDark dark:bg-paper-dark dark:text-white"
+            >
+              <option value="horizontal">Horizontal (landscape)</option>
+              <option value="vertical">Vertical (portrait)</option>
             </select>
           </label>
           <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
