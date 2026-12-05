@@ -34,6 +34,7 @@ const MIN_PAGE_GAP = 12;
 const RASTER_SCALE = 3;
 const CARD_ASPECT_RATIO = 5 / 3;
 const CARD_COUNT_OPTIONS = [1, 2, 4, 6, 8] as const;
+const PINYIN_HORIZONTAL_PADDING = 32;
 
 function escapeXml(value: string): string {
   return value
@@ -106,19 +107,39 @@ function mirrorPosition(
     : { x: position.x, y: pageSize.height - position.y - dimensions.height };
 }
 
-function wrapDefinition(definition: string, maxCharacters: number): string[] {
+function wrapText(text: string, maxCharacters: number): string[] {
   const lines: string[] = [];
   let line = '';
-  for (const character of definition.replaceAll('/', '; ')) {
-    if (line.length >= maxCharacters && character === ' ') {
+  for (const word of text.replaceAll('/', '; ').split(/\s+/).filter(Boolean)) {
+    let remaining = word;
+    while (remaining.length > maxCharacters) {
+      if (line) {
+        lines.push(line);
+        line = '';
+      }
+      lines.push(remaining.slice(0, maxCharacters));
+      remaining = remaining.slice(maxCharacters);
+    }
+    if (!remaining) continue;
+    const candidate = line ? `${line} ${remaining}` : remaining;
+    if (candidate.length > maxCharacters && line) {
       lines.push(line);
-      line = '';
+      line = remaining;
     } else {
-      line += character;
+      line = candidate;
     }
   }
   if (line) lines.push(line);
   return lines.slice(0, 6);
+}
+
+function wrapHanzi(word: string, maxCharacters: number): string[] {
+  const characters = Array.from(word);
+  const lines: string[] = [];
+  for (let index = 0; index < characters.length; index += maxCharacters) {
+    lines.push(characters.slice(index, index + maxCharacters).join(''));
+  }
+  return lines;
 }
 
 function cardMarkup(
@@ -134,30 +155,81 @@ function cardMarkup(
 
   const centerX = position.x + dimensions.width / 2;
   if (front) {
-    const fontSize =
-      Math.min(56, Math.max(32, dimensions.height * 0.28)) *
-      (entry.simplified.length > 4 ? 0.78 : 1);
-    return (
-      border +
-      `<text x="${centerX}" y="${position.y + dimensions.height / 2}" text-anchor="middle" ` +
-      `dominant-baseline="middle" class="hanzi" font-size="${fontSize}">${escapeXml(entry.simplified)}</text>`
-    );
+    const baseFontSize = Math.min(56, Math.max(24, dimensions.height * 0.28));
+    const maxCharacters = Math.max(1, Math.floor((dimensions.width - 24) / baseFontSize));
+    const lines = wrapHanzi(entry.simplified, maxCharacters);
+    const fontSize = Math.min(baseFontSize, (dimensions.height * 0.78) / lines.length);
+    const lineHeight = fontSize * 1.15;
+    const hanziMarkup = lines
+      .map(
+        (line, index) =>
+          `<text x="${centerX}" y="${position.y + dimensions.height / 2 + (index - (lines.length - 1) / 2) * lineHeight}" ` +
+          'text-anchor="middle" dominant-baseline="middle" class="hanzi" ' +
+          `font-size="${fontSize}">${escapeXml(line)}</text>`,
+      )
+      .join('');
+    return border + hanziMarkup;
   }
 
-  const pinyinFontSize = Math.min(30, Math.max(16, dimensions.width * 0.14));
-  const definitionFontSize = Math.min(18, Math.max(10, dimensions.width * 0.08));
-  const lines = wrapDefinition(entry.definition, Math.max(12, Math.floor(dimensions.width / 12)));
+  let pinyinFontSize = Math.min(30, Math.max(14, dimensions.width * 0.14));
+  let pinyinLines = wrapText(
+    entry.pinyinAccented,
+    Math.max(
+      8,
+      Math.floor((dimensions.width - PINYIN_HORIZONTAL_PADDING) / (pinyinFontSize * 0.6)),
+    ),
+  );
+  while (
+    pinyinLines.length * pinyinFontSize * 1.15 > dimensions.height * 0.2 &&
+    pinyinFontSize > 10
+  ) {
+    pinyinFontSize -= 1;
+    pinyinLines = wrapText(
+      entry.pinyinAccented,
+      Math.max(
+        8,
+        Math.floor((dimensions.width - PINYIN_HORIZONTAL_PADDING) / (pinyinFontSize * 0.6)),
+      ),
+    );
+  }
+  const pinyinLineHeight = pinyinFontSize * 1.15;
+  const pinyinStartY =
+    position.y + dimensions.height * 0.3 - ((pinyinLines.length - 1) * pinyinLineHeight) / 2;
+  const pinyinMarkup = pinyinLines
+    .map(
+      (line, index) =>
+        `<tspan x="${centerX}" dy="${index === 0 ? 0 : pinyinLineHeight}">${escapeXml(line)}</tspan>`,
+    )
+    .join('');
+  let definitionFontSize = Math.min(18, Math.max(9, dimensions.width * 0.08));
+  let lines = wrapText(
+    entry.definition,
+    Math.max(12, Math.floor(dimensions.width / (definitionFontSize * 0.55))),
+  );
+  while (
+    lines.length * definitionFontSize * 1.25 > dimensions.height * 0.42 &&
+    definitionFontSize > 8
+  ) {
+    definitionFontSize -= 1;
+    lines = wrapText(
+      entry.definition,
+      Math.max(12, Math.floor(dimensions.width / (definitionFontSize * 0.55))),
+    );
+  }
+  const definitionLineHeight = definitionFontSize * 1.25;
+  const definitionStartY =
+    position.y + dimensions.height * 0.55 - ((lines.length - 1) * definitionLineHeight) / 2;
   const definitionMarkup = lines
     .map(
       (line, index) =>
-        `<tspan x="${centerX}" dy="${index === 0 ? 0 : 24}">${escapeXml(line)}</tspan>`,
+        `<tspan x="${centerX}" dy="${index === 0 ? 0 : definitionLineHeight}">${escapeXml(line)}</tspan>`,
     )
     .join('');
   return (
     border +
-    `<text x="${centerX}" y="${position.y + dimensions.height * 0.3}" text-anchor="middle" ` +
-    `class="pinyin" font-size="${pinyinFontSize}">${escapeXml(entry.pinyinAccented)}</text>` +
-    `<text x="${centerX}" y="${position.y + dimensions.height * 0.44}" text-anchor="middle" ` +
+    `<text x="${centerX}" y="${pinyinStartY}" text-anchor="middle" ` +
+    `class="pinyin" font-size="${pinyinFontSize}">${pinyinMarkup}</text>` +
+    `<text x="${centerX}" y="${definitionStartY}" text-anchor="middle" ` +
     `class="definition" font-size="${definitionFontSize}">${definitionMarkup}</text>`
   );
 }

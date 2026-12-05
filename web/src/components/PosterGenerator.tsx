@@ -17,12 +17,14 @@ export interface PosterOptions {
 const CELL_WIDTH = 220;
 const CELL_HEIGHT = 100;
 const LEFT_MARGIN = 100;
+const BOTTOM_PADDING = 72;
 const TARGET_ASPECT_RATIO = Math.sqrt(2);
 const MAX_DEFINITION_LENGTH = 35;
 const OUTPUT_SCALE = 3;
+const TWO_SLOT_WORD_LENGTH = 5;
 
 function slotCount(word: string): number {
-  return word.length > 4 ? 2 : 1;
+  return Array.from(word).length >= TWO_SLOT_WORD_LENGTH ? 2 : 1;
 }
 
 function escapeXml(value: string): string {
@@ -59,7 +61,7 @@ export function createPosterSvg(
 
   const rowCount = entries.length === 0 ? 1 : row + 1;
   const gridWidth = LEFT_MARGIN + columnCount * CELL_WIDTH;
-  const gridHeight = rowCount * CELL_HEIGHT;
+  const gridHeight = rowCount * CELL_HEIGHT + BOTTOM_PADDING;
   const width = Math.max(gridWidth, Math.ceil(gridHeight * TARGET_ASPECT_RATIO));
   const height = Math.ceil(width / TARGET_ASPECT_RATIO);
   const text = placements
