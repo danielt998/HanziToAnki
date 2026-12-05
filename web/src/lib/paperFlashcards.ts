@@ -109,12 +109,23 @@ function mirrorPosition(
 function wrapDefinition(definition: string, maxCharacters: number): string[] {
   const lines: string[] = [];
   let line = '';
-  for (const character of definition.replaceAll('/', '; ')) {
-    if (line.length >= maxCharacters && character === ' ') {
+  for (const word of definition.replaceAll('/', '; ').split(/\s+/).filter(Boolean)) {
+    let remaining = word;
+    while (remaining.length > maxCharacters) {
+      if (line) {
+        lines.push(line);
+        line = '';
+      }
+      lines.push(remaining.slice(0, maxCharacters));
+      remaining = remaining.slice(maxCharacters);
+    }
+    if (!remaining) continue;
+    const candidate = line ? `${line} ${remaining}` : remaining;
+    if (candidate.length > maxCharacters && line) {
       lines.push(line);
-      line = '';
+      line = remaining;
     } else {
-      line += character;
+      line = candidate;
     }
   }
   if (line) lines.push(line);
@@ -160,19 +171,35 @@ function cardMarkup(
   }
 
   const pinyinFontSize = Math.min(30, Math.max(16, dimensions.width * 0.14));
-  const definitionFontSize = Math.min(18, Math.max(10, dimensions.width * 0.08));
-  const lines = wrapDefinition(entry.definition, Math.max(12, Math.floor(dimensions.width / 12)));
+  let definitionFontSize = Math.min(18, Math.max(9, dimensions.width * 0.08));
+  let lines = wrapDefinition(
+    entry.definition,
+    Math.max(12, Math.floor(dimensions.width / (definitionFontSize * 0.55))),
+  );
+  while (
+    lines.length * definitionFontSize * 1.25 > dimensions.height * 0.42 &&
+    definitionFontSize > 8
+  ) {
+    definitionFontSize -= 1;
+    lines = wrapDefinition(
+      entry.definition,
+      Math.max(12, Math.floor(dimensions.width / (definitionFontSize * 0.55))),
+    );
+  }
+  const definitionLineHeight = definitionFontSize * 1.25;
+  const definitionStartY =
+    position.y + dimensions.height * 0.55 - ((lines.length - 1) * definitionLineHeight) / 2;
   const definitionMarkup = lines
     .map(
       (line, index) =>
-        `<tspan x="${centerX}" dy="${index === 0 ? 0 : 24}">${escapeXml(line)}</tspan>`,
+        `<tspan x="${centerX}" dy="${index === 0 ? 0 : definitionLineHeight}">${escapeXml(line)}</tspan>`,
     )
     .join('');
   return (
     border +
     `<text x="${centerX}" y="${position.y + dimensions.height * 0.3}" text-anchor="middle" ` +
     `class="pinyin" font-size="${pinyinFontSize}">${escapeXml(entry.pinyinAccented)}</text>` +
-    `<text x="${centerX}" y="${position.y + dimensions.height * 0.44}" text-anchor="middle" ` +
+    `<text x="${centerX}" y="${definitionStartY}" text-anchor="middle" ` +
     `class="definition" font-size="${definitionFontSize}">${definitionMarkup}</text>`
   );
 }
