@@ -1,10 +1,11 @@
 import confetti from 'canvas-confetti';
-import { Check, Copy, Download, FileImage, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, FileDown, FileImage, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { downloadFile, generateAnkiTsv, type HanziExportType } from '../lib/ankiExporter';
 import { type DictStatus, dictionaryService } from '../lib/dictionary';
 import { getHskBadgeClasses } from '../lib/hskHelper';
+import { type DuplexFlip, generatePaperFlashcardPdf, type PaperSize } from '../lib/paperFlashcards';
 import { type SegmentationMode, segmentText } from '../lib/segmentation';
 import type { TonePalette } from '../lib/toneHelper';
 import { downloadPosterSvg } from './PosterGenerator';
@@ -33,6 +34,10 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const [segmentationMode, setSegmentationMode] = useState<SegmentationMode>('jieba');
   const [dictStatus, setDictStatus] = useState<DictStatus>(() => dictionaryService.getStatus());
   const [copied, setCopied] = useState<boolean>(false);
+  const [paperSize, setPaperSize] = useState<PaperSize>('letter');
+  const [duplexFlip, setDuplexFlip] = useState<DuplexFlip>('long');
+  const [paperExporting, setPaperExporting] = useState<boolean>(false);
+  const [paperStatus, setPaperStatus] = useState<string>('');
 
   useEffect(() => {
     return dictionaryService.subscribeStatus(setDictStatus);
@@ -94,6 +99,23 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const handlePosterExport = () => {
     if (extractedWords.length === 0) return;
     downloadPosterSvg(extractedWords, 'poster_hanziToAnki.svg');
+  };
+
+  const handlePaperExport = async () => {
+    if (extractedWords.length === 0 || paperExporting) return;
+    setPaperExporting(true);
+    setPaperStatus('Rendering reversible duplex pages...');
+    try {
+      const pdf = await generatePaperFlashcardPdf(extractedWords, paperSize, duplexFlip);
+      downloadFile(pdf, 'paper-flashcards_hanziToAnki.pdf', 'application/pdf');
+      setPaperStatus('PDF ready: print it double-sided without scaling.');
+    } catch (error) {
+      setPaperStatus(
+        error instanceof Error ? error.message : 'Paper flashcards could not be generated.',
+      );
+    } finally {
+      setPaperExporting(false);
+    }
   };
 
   return (
@@ -251,6 +273,42 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             </label>
           </div>
         </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-paper-border dark:border-paper-borderDark">
+          <div>
+            <label
+              htmlFor="paper-size-select"
+              className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400 block mb-1.5 font-medium"
+            >
+              Paper Size
+            </label>
+            <select
+              id="paper-size-select"
+              value={paperSize}
+              onChange={(e) => setPaperSize(e.target.value as PaperSize)}
+              className="w-full p-2.5 rounded-xl border border-paper-border dark:border-paper-borderDark bg-paper-light dark:bg-paper-dark text-xs font-semibold text-chinese-ink dark:text-white outline-none cursor-pointer focus:ring-1 focus:ring-chinese-red"
+            >
+              <option value="letter">US Letter</option>
+              <option value="a4">A4</option>
+            </select>
+          </div>
+          <div>
+            <label
+              htmlFor="duplex-flip-select"
+              className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400 block mb-1.5 font-medium"
+            >
+              Duplex Flip
+            </label>
+            <select
+              id="duplex-flip-select"
+              value={duplexFlip}
+              onChange={(e) => setDuplexFlip(e.target.value as DuplexFlip)}
+              className="w-full p-2.5 rounded-xl border border-paper-border dark:border-paper-borderDark bg-paper-light dark:bg-paper-dark text-xs font-semibold text-chinese-ink dark:text-white outline-none cursor-pointer focus:ring-1 focus:ring-chinese-red"
+            >
+              <option value="long">Long edge (recommended)</option>
+              <option value="short">Short edge</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       {/* Mascot & Stats Banner */}
@@ -309,7 +367,20 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             <FileImage className="w-3.5 h-3.5" />
             <span>Export Poster</span>
           </button>
+          <button
+            onClick={handlePaperExport}
+            disabled={extractedWords.length === 0 || paperExporting}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-paper-border dark:border-paper-borderDark bg-paper-card dark:bg-paper-cardDark hover:border-chinese-red hover:text-chinese-red text-chinese-ink dark:text-white disabled:opacity-40 transition"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            <span>{paperExporting ? 'Rendering PDF...' : 'Paper Flashcards'}</span>
+          </button>
         </div>
+        {paperStatus && (
+          <p className="mt-2 text-right text-xs font-medium text-gray-700 dark:text-gray-400">
+            {paperStatus}
+          </p>
+        )}
       </div>
 
       {/* Results Table */}
