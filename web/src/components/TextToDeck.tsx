@@ -10,6 +10,7 @@ import {
   type DuplexFlip,
   generatePaperFlashcardPdf,
   type PaperSize,
+  type PrintMethod,
 } from '../lib/paperFlashcards';
 import { type SegmentationMode, segmentText } from '../lib/segmentation';
 import type { TonePalette } from '../lib/toneHelper';
@@ -42,6 +43,7 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const [paperSize, setPaperSize] = useState<PaperSize>('letter');
   const [duplexFlip, setDuplexFlip] = useState<DuplexFlip>('long');
   const [cardSize, setCardSize] = useState<CardSize>('index3x5');
+  const [printMethod, setPrintMethod] = useState<PrintMethod>('fold');
   const [posterPinyin, setPosterPinyin] = useState<boolean>(true);
   const [posterDefinitions, setPosterDefinitions] = useState<boolean>(true);
   const [paperExporting, setPaperExporting] = useState<boolean>(false);
@@ -115,11 +117,25 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const handlePaperExport = async () => {
     if (extractedWords.length === 0 || paperExporting) return;
     setPaperExporting(true);
-    setPaperStatus('Rendering reversible duplex pages...');
+    setPaperStatus(
+      printMethod === 'fold'
+        ? 'Rendering one-sided fold-and-glue templates...'
+        : 'Rendering reversible duplex pages...',
+    );
     try {
-      const pdf = await generatePaperFlashcardPdf(extractedWords, paperSize, duplexFlip, cardSize);
+      const pdf = await generatePaperFlashcardPdf(
+        extractedWords,
+        paperSize,
+        duplexFlip,
+        cardSize,
+        printMethod,
+      );
       downloadFile(pdf, 'paper-flashcards_hanziToAnki.pdf', 'application/pdf');
-      setPaperStatus('PDF ready: print it double-sided without scaling.');
+      setPaperStatus(
+        printMethod === 'fold'
+          ? 'PDF ready: print one-sided at 100%, then fold and glue.'
+          : 'PDF ready: print it double-sided without scaling.',
+      );
     } catch (error) {
       setPaperStatus(
         error instanceof Error ? error.message : 'Paper flashcards could not be generated.',
@@ -394,11 +410,24 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             </select>
           </label>
           <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
+            Print Method
+            <select
+              id="print-method-select"
+              value={printMethod}
+              onChange={(e) => setPrintMethod(e.target.value as PrintMethod)}
+              className="mt-1.5 w-full rounded-xl border border-paper-border bg-paper-light p-2.5 text-xs font-semibold text-chinese-ink outline-none focus:ring-1 focus:ring-chinese-red dark:border-paper-borderDark dark:bg-paper-dark dark:text-white"
+            >
+              <option value="fold">One-sided: fold &amp; glue</option>
+              <option value="duplex">Double-sided: flip paper</option>
+            </select>
+          </label>
+          <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
             Duplex Flip
             <select
               id="duplex-flip-select"
               value={duplexFlip}
               onChange={(e) => setDuplexFlip(e.target.value as DuplexFlip)}
+              disabled={printMethod !== 'duplex'}
               className="mt-1.5 w-full rounded-xl border border-paper-border bg-paper-light p-2.5 text-xs font-semibold text-chinese-ink outline-none focus:ring-1 focus:ring-chinese-red dark:border-paper-borderDark dark:bg-paper-dark dark:text-white"
             >
               <option value="long">Long edge (recommended)</option>

@@ -3,6 +3,7 @@ import type { DictEntry } from './dictionary';
 export type PaperSize = 'letter' | 'a4';
 export type DuplexFlip = 'long' | 'short';
 export type CardSize = 'index3x5' | 'business' | 'postcard';
+export type PrintMethod = 'fold' | 'duplex';
 
 interface PageSize {
   width: number;
@@ -17,6 +18,11 @@ interface CardPosition {
 interface CardDimensions {
   width: number;
   height: number;
+}
+
+interface CardLayout {
+  dimensions: CardDimensions;
+  positions: CardPosition[];
 }
 
 const PAGE_SIZES: Record<PaperSize, PageSize> = {
@@ -42,8 +48,13 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
-function getCardLayout(pageSize: PageSize, cardSize: CardSize) {
+function getCardLayout(
+  pageSize: PageSize,
+  cardSize: CardSize,
+  printMethod: PrintMethod,
+): CardLayout {
   const dimensions = CARD_SIZES[cardSize];
+  const templateHeight = printMethod === 'fold' ? dimensions.height * 2 : dimensions.height;
   const cardsPerRow = Math.max(
     1,
     Math.floor(
@@ -53,17 +64,17 @@ function getCardLayout(pageSize: PageSize, cardSize: CardSize) {
   const cardsPerColumn = Math.max(
     1,
     Math.floor(
-      (pageSize.height - 2 * MIN_PAGE_GAP + MIN_PAGE_GAP) / (dimensions.height + MIN_PAGE_GAP),
+      (pageSize.height - 2 * MIN_PAGE_GAP + MIN_PAGE_GAP) / (templateHeight + MIN_PAGE_GAP),
     ),
   );
   const horizontalGap = (pageSize.width - cardsPerRow * dimensions.width) / (cardsPerRow + 1);
-  const verticalGap = (pageSize.height - cardsPerColumn * dimensions.height) / (cardsPerColumn + 1);
+  const verticalGap = (pageSize.height - cardsPerColumn * templateHeight) / (cardsPerColumn + 1);
   const positions = Array.from({ length: cardsPerRow * cardsPerColumn }, (_, index) => {
     const column = index % cardsPerRow;
     const row = Math.floor(index / cardsPerRow);
     return {
       x: horizontalGap + column * (dimensions.width + horizontalGap),
-      y: verticalGap + row * (dimensions.height + verticalGap),
+      y: verticalGap + row * (templateHeight + verticalGap),
     };
   });
   return { dimensions, positions };
@@ -136,25 +147,9 @@ function cardMarkup(
   );
 }
 
-function createPageSvg(
-  entries: DictEntry[],
-  pageSize: PageSize,
-  front: boolean,
-  duplexFlip: DuplexFlip,
-  cardSize: CardSize,
-): string {
-  const layout = getCardLayout(pageSize, cardSize);
-  const cardMarkupText = layout.positions
-    .map((position, index) => {
-      const cardPosition = front
-        ? position
-        : mirrorPosition(position, pageSize, duplexFlip, layout.dimensions);
-      return cardMarkup(entries[index], cardPosition, layout.dimensions, front);
-    })
-    .join('');
+function svgDocument(pageSize: PageSize, content: string): string {
   const width = pageSize.width * RASTER_SCALE;
   const height = pageSize.height * RASTER_SCALE;
-
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
     `viewBox="0 0 ${pageSize.width} ${pageSize.height}">` +
@@ -163,9 +158,53 @@ function createPageSvg(
     'text { fill: #000000; font-family: "Noto Sans SC", "PingFang SC", sans-serif; font-weight: 700; }' +
     '.definition { font-weight: 400; }' +
     '</style>' +
-    cardMarkupText +
+    content +
     '</svg>'
   );
+}
+
+function createDuplexPageSvg(
+  entries: DictEntry[],
+  pageSize: PageSize,
+  front: boolean,
+  duplexFlip: DuplexFlip,
+  cardSize: CardSize,
+): string {
+  const layout = getCardLayout(pageSize, cardSize, 'duplex');
+  const content = layout.positions
+    .map((position, index) => {
+      const cardPosition = front
+        ? position
+        : mirrorPosition(position, pageSize, duplexFlip, layout.dimensions);
+      return cardMarkup(entries[index], cardPosition, layout.dimensions, front);
+    })
+    .join('');
+  return svgDocument(pageSize, content);
+}
+
+function createFoldPageSvg(entries: DictEntry[], pageSize: PageSize, cardSize: CardSize): string {
+  const layout = getCardLayout(pageSize, cardSize, 'fold');
+  const content = layout.positions
+    .map((position, index) => {
+      const backPosition = {
+        x: position.x,
+        y: position.y + layout.dimensions.height,
+      };
+      const backCenterX = backPosition.x + layout.dimensions.width / 2;
+      const backCenterY = backPosition.y + layout.dimensions.height / 2;
+      return (
+        cardMarkup(entries[index], position, layout.dimensions, true) +
+        `<g transform="rotate(180 ${backCenterX} ${backCenterY})">` +
+        cardMarkup(entries[index], backPosition, layout.dimensions, false) +
+        '</g>' +
+        `<line x1="${position.x}" y1="${backPosition.y}" x2="${position.x + layout.dimensions.width}" ` +
+        `y2="${backPosition.y}" stroke="#555555" stroke-width="1" stroke-dasharray="5 4"/>` +
+        `<text x="${position.x + layout.dimensions.width - 5}" y="${backPosition.y - 4}" ` +
+        'text-anchor="end" font-size="7" font-weight="400">FOLD</text>'
+      );
+    })
+    .join('');
+  return svgDocument(pageSize, content);
 }
 
 async function svgToPng(svg: string): Promise<Uint8Array> {
@@ -198,38 +237,41 @@ export async function generatePaperFlashcardPdf(
   paperSize: PaperSize,
   duplexFlip: DuplexFlip = 'long',
   cardSize: CardSize = 'index3x5',
+  printMethod: PrintMethod = 'fold',
 ): Promise<Uint8Array> {
   const { PDFDocument } = await import('pdf-lib');
   const pageSize = PAGE_SIZES[paperSize];
   const pdf = await PDFDocument.create();
-  const cardCount = getCardLayout(pageSize, cardSize).positions.length;
+  const cardCount = getCardLayout(pageSize, cardSize, printMethod).positions.length;
 
   for (let start = 0; start < entries.length; start += cardCount) {
     const pageEntries = entries.slice(start, start + cardCount);
-    const frontPng = await svgToPng(
-      createPageSvg(pageEntries, pageSize, true, duplexFlip, cardSize),
-    );
-    const backPng = await svgToPng(
-      createPageSvg(pageEntries, pageSize, false, duplexFlip, cardSize),
-    );
-
-    const frontPage = pdf.addPage([pageSize.width, pageSize.height]);
-    const frontImage = await pdf.embedPng(frontPng);
-    frontPage.drawImage(frontImage, {
+    const pageSvg =
+      printMethod === 'fold'
+        ? createFoldPageSvg(pageEntries, pageSize, cardSize)
+        : createDuplexPageSvg(pageEntries, pageSize, true, duplexFlip, cardSize);
+    const pagePng = await svgToPng(pageSvg);
+    const page = pdf.addPage([pageSize.width, pageSize.height]);
+    const image = await pdf.embedPng(pagePng);
+    page.drawImage(image, {
       x: 0,
       y: 0,
       width: pageSize.width,
       height: pageSize.height,
     });
 
-    const backPage = pdf.addPage([pageSize.width, pageSize.height]);
-    const backImage = await pdf.embedPng(backPng);
-    backPage.drawImage(backImage, {
-      x: 0,
-      y: 0,
-      width: pageSize.width,
-      height: pageSize.height,
-    });
+    if (printMethod === 'duplex') {
+      const backSvg = createDuplexPageSvg(pageEntries, pageSize, false, duplexFlip, cardSize);
+      const backPng = await svgToPng(backSvg);
+      const backPage = pdf.addPage([pageSize.width, pageSize.height]);
+      const backImage = await pdf.embedPng(backPng);
+      backPage.drawImage(backImage, {
+        x: 0,
+        y: 0,
+        width: pageSize.width,
+        height: pageSize.height,
+      });
+    }
   }
 
   return pdf.save();
