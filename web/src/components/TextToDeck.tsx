@@ -5,7 +5,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { downloadFile, generateAnkiTsv, type HanziExportType } from '../lib/ankiExporter';
 import { type DictStatus, dictionaryService } from '../lib/dictionary';
 import { getHskBadgeClasses } from '../lib/hskHelper';
-import { type DuplexFlip, generatePaperFlashcardPdf, type PaperSize } from '../lib/paperFlashcards';
+import {
+  type CardSize,
+  type DuplexFlip,
+  generatePaperFlashcardPdf,
+  type PaperSize,
+} from '../lib/paperFlashcards';
 import { type SegmentationMode, segmentText } from '../lib/segmentation';
 import type { TonePalette } from '../lib/toneHelper';
 import { downloadPosterSvg } from './PosterGenerator';
@@ -36,6 +41,9 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const [copied, setCopied] = useState<boolean>(false);
   const [paperSize, setPaperSize] = useState<PaperSize>('letter');
   const [duplexFlip, setDuplexFlip] = useState<DuplexFlip>('long');
+  const [cardSize, setCardSize] = useState<CardSize>('index3x5');
+  const [posterPinyin, setPosterPinyin] = useState<boolean>(true);
+  const [posterDefinitions, setPosterDefinitions] = useState<boolean>(true);
   const [paperExporting, setPaperExporting] = useState<boolean>(false);
   const [paperStatus, setPaperStatus] = useState<string>('');
 
@@ -98,7 +106,10 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
 
   const handlePosterExport = () => {
     if (extractedWords.length === 0) return;
-    downloadPosterSvg(extractedWords, 'poster_hanziToAnki.svg');
+    downloadPosterSvg(extractedWords, 'poster_hanziToAnki.svg', {
+      includePinyin: posterPinyin,
+      includeDefinitions: posterDefinitions,
+    });
   };
 
   const handlePaperExport = async () => {
@@ -106,7 +117,7 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
     setPaperExporting(true);
     setPaperStatus('Rendering reversible duplex pages...');
     try {
-      const pdf = await generatePaperFlashcardPdf(extractedWords, paperSize, duplexFlip);
+      const pdf = await generatePaperFlashcardPdf(extractedWords, paperSize, duplexFlip, cardSize);
       downloadFile(pdf, 'paper-flashcards_hanziToAnki.pdf', 'application/pdf');
       setPaperStatus('PDF ready: print it double-sided without scaling.');
     } catch (error) {
@@ -273,42 +284,6 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             </label>
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 pt-4 border-t border-paper-border dark:border-paper-borderDark">
-          <div>
-            <label
-              htmlFor="paper-size-select"
-              className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400 block mb-1.5 font-medium"
-            >
-              Paper Size
-            </label>
-            <select
-              id="paper-size-select"
-              value={paperSize}
-              onChange={(e) => setPaperSize(e.target.value as PaperSize)}
-              className="w-full p-2.5 rounded-xl border border-paper-border dark:border-paper-borderDark bg-paper-light dark:bg-paper-dark text-xs font-semibold text-chinese-ink dark:text-white outline-none cursor-pointer focus:ring-1 focus:ring-chinese-red"
-            >
-              <option value="letter">US Letter</option>
-              <option value="a4">A4</option>
-            </select>
-          </div>
-          <div>
-            <label
-              htmlFor="duplex-flip-select"
-              className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400 block mb-1.5 font-medium"
-            >
-              Duplex Flip
-            </label>
-            <select
-              id="duplex-flip-select"
-              value={duplexFlip}
-              onChange={(e) => setDuplexFlip(e.target.value as DuplexFlip)}
-              className="w-full p-2.5 rounded-xl border border-paper-border dark:border-paper-borderDark bg-paper-light dark:bg-paper-dark text-xs font-semibold text-chinese-ink dark:text-white outline-none cursor-pointer focus:ring-1 focus:ring-chinese-red"
-            >
-              <option value="long">Long edge (recommended)</option>
-              <option value="short">Short edge</option>
-            </select>
-          </div>
-        </div>
       </div>
 
       {/* Mascot & Stats Banner */}
@@ -381,6 +356,79 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             {paperStatus}
           </p>
         )}
+      </div>
+
+      <div className="rounded-2xl border border-paper-border bg-paper-card p-4 shadow-soft dark:border-paper-borderDark dark:bg-paper-cardDark sm:p-5">
+        <div className="mb-4">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-chinese-ink dark:text-white">
+            <span>🖨️</span> Export options
+          </h3>
+          <p className="mt-1 text-xs font-medium text-gray-700 dark:text-gray-400">
+            Choose the layout before exporting a poster or reversible paper flashcards.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
+            Card Size
+            <select
+              id="card-size-select"
+              value={cardSize}
+              onChange={(e) => setCardSize(e.target.value as CardSize)}
+              className="mt-1.5 w-full rounded-xl border border-paper-border bg-paper-light p-2.5 text-xs font-semibold text-chinese-ink outline-none focus:ring-1 focus:ring-chinese-red dark:border-paper-borderDark dark:bg-paper-dark dark:text-white"
+            >
+              <option value="index3x5">3×5 Index Card</option>
+              <option value="business">Business Card</option>
+              <option value="postcard">Postcard</option>
+            </select>
+          </label>
+          <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
+            Paper Size
+            <select
+              id="paper-size-select"
+              value={paperSize}
+              onChange={(e) => setPaperSize(e.target.value as PaperSize)}
+              className="mt-1.5 w-full rounded-xl border border-paper-border bg-paper-light p-2.5 text-xs font-semibold text-chinese-ink outline-none focus:ring-1 focus:ring-chinese-red dark:border-paper-borderDark dark:bg-paper-dark dark:text-white"
+            >
+              <option value="letter">US Letter</option>
+              <option value="a4">A4</option>
+            </select>
+          </label>
+          <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
+            Duplex Flip
+            <select
+              id="duplex-flip-select"
+              value={duplexFlip}
+              onChange={(e) => setDuplexFlip(e.target.value as DuplexFlip)}
+              className="mt-1.5 w-full rounded-xl border border-paper-border bg-paper-light p-2.5 text-xs font-semibold text-chinese-ink outline-none focus:ring-1 focus:ring-chinese-red dark:border-paper-borderDark dark:bg-paper-dark dark:text-white"
+            >
+              <option value="long">Long edge (recommended)</option>
+              <option value="short">Short edge</option>
+            </select>
+          </label>
+          <div className="space-y-2 text-xs font-semibold text-chinese-ink dark:text-gray-100">
+            <span className="block font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
+              Poster Content
+            </span>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={posterPinyin}
+                onChange={(event) => setPosterPinyin(event.target.checked)}
+                className="h-4 w-4 accent-chinese-red"
+              />
+              Include pinyin
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={posterDefinitions}
+                onChange={(event) => setPosterDefinitions(event.target.checked)}
+                className="h-4 w-4 accent-chinese-red"
+              />
+              Include definitions
+            </label>
+          </div>
+        </div>
       </div>
 
       {/* Results Table */}

@@ -9,6 +9,11 @@ export interface PosterSvg {
   height: number;
 }
 
+export interface PosterOptions {
+  includePinyin: boolean;
+  includeDefinitions: boolean;
+}
+
 const CELL_WIDTH = 220;
 const CELL_HEIGHT = 100;
 const LEFT_MARGIN = 100;
@@ -29,7 +34,10 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
-export function createPosterSvg(entries: DictEntry[]): PosterSvg {
+export function createPosterSvg(
+  entries: DictEntry[],
+  options: PosterOptions = { includePinyin: true, includeDefinitions: true },
+): PosterSvg {
   const totalSlots = entries.reduce((total, entry) => total + slotCount(entry.simplified), 0);
   const columnCount = Math.max(
     2,
@@ -59,11 +67,17 @@ export function createPosterSvg(entries: DictEntry[]): PosterSvg {
       const x = LEFT_MARGIN + entryColumn * CELL_WIDTH;
       const y = CELL_HEIGHT * (entryRow + 1);
       const definition = entry.definition.slice(0, MAX_DEFINITION_LENGTH);
-      return [
-        `<text x="${x}" y="${y}" class="word">${escapeXml(entry.simplified)}</text>`,
-        `<text x="${x}" y="${y + 25}" class="pinyin">${escapeXml(entry.pinyinAccented)}</text>`,
-        `<text x="${x}" y="${y + 50}" class="definition">${escapeXml(definition)}</text>`,
-      ].join('');
+      const pinyin = options.includePinyin
+        ? `<text x="${x}" y="${y + 25}" class="pinyin">${escapeXml(entry.pinyinAccented)}</text>`
+        : '';
+      const definitionText = options.includeDefinitions
+        ? `<text x="${x}" y="${y + 50}" class="definition">${escapeXml(definition)}</text>`
+        : '';
+      return (
+        `<text x="${x}" y="${y}" class="word">${escapeXml(entry.simplified)}</text>` +
+        pinyin +
+        definitionText
+      );
     })
     .join('');
   const markup =
@@ -87,8 +101,12 @@ function downloadBlob(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export function downloadPosterSvg(entries: DictEntry[], filename = 'hanzi-poster.svg'): void {
-  const poster = createPosterSvg(entries);
+export function downloadPosterSvg(
+  entries: DictEntry[],
+  filename = 'hanzi-poster.svg',
+  options?: PosterOptions,
+): void {
+  const poster = createPosterSvg(entries, options);
   downloadBlob(new Blob([poster.markup], { type: 'image/svg+xml' }), filename);
 }
 
@@ -97,6 +115,8 @@ export function PosterGenerator() {
   const [poster, setPoster] = useState<PosterSvg | null>(null);
   const [status, setStatus] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [includePinyin, setIncludePinyin] = useState(true);
+  const [includeDefinitions, setIncludeDefinitions] = useState(true);
 
   const posterUrl = useMemo(() => {
     if (!poster) return null;
@@ -127,7 +147,7 @@ export function PosterGenerator() {
         setPoster(null);
         setStatus('No dictionary words were found in this text.');
       } else {
-        setPoster(createPosterSvg(entries));
+        setPoster(createPosterSvg(entries, { includePinyin, includeDefinitions }));
         setStatus(`Generated a poster with ${entries.length} words.`);
       }
     } catch {
@@ -231,6 +251,26 @@ export function PosterGenerator() {
             <ImageIcon className="h-4 w-4" aria-hidden="true" />
             Download PNG
           </button>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-4 border-t border-paper-border pt-4 dark:border-paper-borderDark">
+          <label className="flex items-center gap-2 text-sm font-semibold text-chinese-ink dark:text-gray-100">
+            <input
+              type="checkbox"
+              checked={includePinyin}
+              onChange={(event) => setIncludePinyin(event.target.checked)}
+              className="h-4 w-4 accent-chinese-red"
+            />
+            Include pinyin
+          </label>
+          <label className="flex items-center gap-2 text-sm font-semibold text-chinese-ink dark:text-gray-100">
+            <input
+              type="checkbox"
+              checked={includeDefinitions}
+              onChange={(event) => setIncludeDefinitions(event.target.checked)}
+              className="h-4 w-4 accent-chinese-red"
+            />
+            Include definitions
+          </label>
         </div>
         <p
           className="mt-3 min-h-5 text-sm font-medium text-gray-700 dark:text-gray-400"
