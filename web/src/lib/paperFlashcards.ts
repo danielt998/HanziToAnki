@@ -121,6 +121,15 @@ function wrapDefinition(definition: string, maxCharacters: number): string[] {
   return lines.slice(0, 6);
 }
 
+function wrapHanzi(word: string, maxCharacters: number): string[] {
+  const characters = Array.from(word);
+  const lines: string[] = [];
+  for (let index = 0; index < characters.length; index += maxCharacters) {
+    lines.push(characters.slice(index, index + maxCharacters).join(''));
+  }
+  return lines;
+}
+
 function cardMarkup(
   entry: DictEntry | undefined,
   position: CardPosition,
@@ -134,14 +143,20 @@ function cardMarkup(
 
   const centerX = position.x + dimensions.width / 2;
   if (front) {
-    const fontSize =
-      Math.min(56, Math.max(32, dimensions.height * 0.28)) *
-      (entry.simplified.length > 4 ? 0.78 : 1);
-    return (
-      border +
-      `<text x="${centerX}" y="${position.y + dimensions.height / 2}" text-anchor="middle" ` +
-      `dominant-baseline="middle" class="hanzi" font-size="${fontSize}">${escapeXml(entry.simplified)}</text>`
-    );
+    const baseFontSize = Math.min(56, Math.max(24, dimensions.height * 0.28));
+    const maxCharacters = Math.max(1, Math.floor((dimensions.width - 24) / baseFontSize));
+    const lines = wrapHanzi(entry.simplified, maxCharacters);
+    const fontSize = Math.min(baseFontSize, (dimensions.height * 0.78) / lines.length);
+    const lineHeight = fontSize * 1.15;
+    const hanziMarkup = lines
+      .map(
+        (line, index) =>
+          `<text x="${centerX}" y="${position.y + dimensions.height / 2 + (index - (lines.length - 1) / 2) * lineHeight}" ` +
+          'text-anchor="middle" dominant-baseline="middle" class="hanzi" ' +
+          `font-size="${fontSize}">${escapeXml(line)}</text>`,
+      )
+      .join('');
+    return border + hanziMarkup;
   }
 
   const pinyinFontSize = Math.min(30, Math.max(16, dimensions.width * 0.14));
