@@ -56,7 +56,6 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const [posterDefinitions, setPosterDefinitions] = useState<boolean>(true);
   const [poster, setPoster] = useState<PosterSvg | null>(null);
   const [paperPreviewSvg, setPaperPreviewSvg] = useState<string | null>(null);
-  const [paperPdf, setPaperPdf] = useState<Uint8Array | null>(null);
   const [paperExporting, setPaperExporting] = useState<boolean>(false);
   const [paperStatus, setPaperStatus] = useState<string>('');
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
@@ -162,13 +161,28 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
     downloadPosterSvgFile(poster, 'poster_hanziToAnki.svg');
   };
 
-  const handlePaperExport = async () => {
+  const handlePaperPreview = () => {
     if (extractedWords.length === 0 || paperExporting) return;
+    setPaperPreviewSvg(
+      createPaperFlashcardPreviewSvg(
+        extractedWords.slice(0, cardsPerPage),
+        paperSize,
+        duplexFlip,
+        printMethod,
+        cardOrientation,
+        cardsPerPage,
+      ),
+    );
+    setPaperStatus('Preview ready. Download the PDF when you are happy with the layout.');
+  };
+
+  const handlePaperPdfDownload = async () => {
+    if (!paperPreviewSvg || extractedWords.length === 0 || paperExporting) return;
     setPaperExporting(true);
     setPaperStatus(
       printMethod === 'fold'
-        ? 'Rendering one-sided fold-and-glue templates...'
-        : 'Rendering reversible duplex pages...',
+        ? 'Rendering the one-sided fold-and-glue PDF...'
+        : 'Rendering the reversible duplex PDF...',
     );
     try {
       const pdf = await generatePaperFlashcardPdf(
@@ -179,21 +193,11 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
         cardOrientation,
         cardsPerPage,
       );
-      setPaperPdf(pdf);
-      setPaperPreviewSvg(
-        createPaperFlashcardPreviewSvg(
-          extractedWords.slice(0, cardsPerPage),
-          paperSize,
-          duplexFlip,
-          printMethod,
-          cardOrientation,
-          cardsPerPage,
-        ),
-      );
+      downloadFile(pdf, 'paper-flashcards_hanziToAnki.pdf', 'application/pdf');
       setPaperStatus(
         printMethod === 'fold'
-          ? 'Preview ready. Print the downloaded PDF one-sided at 100%, then fold and glue.'
-          : 'Preview ready. Print the downloaded PDF double-sided without scaling.',
+          ? 'PDF ready: print it one-sided at 100%, then fold and glue.'
+          : 'PDF ready: print it double-sided without scaling.',
       );
     } catch (error) {
       setPaperStatus(
@@ -202,10 +206,6 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
     } finally {
       setPaperExporting(false);
     }
-  };
-
-  const handlePaperPdfDownload = () => {
-    if (paperPdf) downloadFile(paperPdf, 'paper-flashcards_hanziToAnki.pdf', 'application/pdf');
   };
 
   return (
@@ -496,21 +496,21 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             Fold &amp; glue is recommended for home printers.
           </p>
           <button
-            onClick={handlePaperExport}
+            onClick={handlePaperPreview}
             disabled={extractedWords.length === 0 || paperExporting}
             className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border bg-paper-card px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red disabled:opacity-40 dark:border-paper-borderDark dark:bg-paper-cardDark dark:text-white"
           >
             <FileDown className="h-3.5 w-3.5" />
-            <span>{paperExporting ? 'Rendering preview...' : 'Generate preview'}</span>
+            <span>Generate preview</span>
           </button>
           <button
             type="button"
             onClick={handlePaperPdfDownload}
-            disabled={!paperPdf || paperExporting}
+            disabled={!paperPreviewSvg || paperExporting}
             className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border bg-paper-card px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red disabled:opacity-40 dark:border-paper-borderDark dark:bg-paper-cardDark dark:text-white"
           >
             <Download className="h-3.5 w-3.5" />
-            <span>Download PDF</span>
+            <span>{paperExporting ? 'Rendering PDF...' : 'Download PDF'}</span>
           </button>
         </div>
         {paperStatus && (
