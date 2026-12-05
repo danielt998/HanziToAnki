@@ -17,7 +17,7 @@ export interface PosterOptions {
 const CELL_WIDTH = 220;
 const CELL_HEIGHT = 100;
 const LEFT_MARGIN = 100;
-const BOTTOM_PADDING = 24;
+const BOTTOM_PADDING = 72;
 const TARGET_ASPECT_RATIO = Math.sqrt(2);
 const MAX_DEFINITION_LENGTH = 35;
 const OUTPUT_SCALE = 3;
