@@ -350,37 +350,16 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             <Download className="w-3.5 h-3.5" />
             <span>Export Anki Deck</span>
           </button>
-          <button
-            onClick={handlePosterExport}
-            disabled={extractedWords.length === 0}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-paper-border dark:border-paper-borderDark bg-paper-card dark:bg-paper-cardDark hover:border-chinese-red hover:text-chinese-red text-chinese-ink dark:text-white disabled:opacity-40 transition"
-          >
-            <FileImage className="w-3.5 h-3.5" />
-            <span>Export Poster</span>
-          </button>
-          <button
-            onClick={handlePaperExport}
-            disabled={extractedWords.length === 0 || paperExporting}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-paper-border dark:border-paper-borderDark bg-paper-card dark:bg-paper-cardDark hover:border-chinese-red hover:text-chinese-red text-chinese-ink dark:text-white disabled:opacity-40 transition"
-          >
-            <FileDown className="w-3.5 h-3.5" />
-            <span>{paperExporting ? 'Rendering PDF...' : 'Paper Flashcards'}</span>
-          </button>
         </div>
-        {paperStatus && (
-          <p className="mt-2 text-right text-xs font-medium text-gray-700 dark:text-gray-400">
-            {paperStatus}
-          </p>
-        )}
       </div>
 
       <div className="rounded-2xl border border-paper-border bg-paper-card p-4 shadow-soft dark:border-paper-borderDark dark:bg-paper-cardDark sm:p-5">
         <div className="mb-4">
           <h3 className="flex items-center gap-2 text-sm font-bold text-chinese-ink dark:text-white">
-            <span>🖨️</span> Export options
+            <span>🖨️</span> Paper flashcards
           </h3>
           <p className="mt-1 text-xs font-medium text-gray-700 dark:text-gray-400">
-            Choose the layout before exporting a poster or reversible paper flashcards.
+            Choose a card layout and a safe one-sided fold-and-glue or duplex printing method.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -434,10 +413,38 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
               <option value="short">Short edge</option>
             </select>
           </label>
-          <div className="space-y-2 text-xs font-semibold text-chinese-ink dark:text-gray-100">
-            <span className="block font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
-              Poster Content
-            </span>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-paper-border pt-4 dark:border-paper-borderDark">
+          <p className="text-xs font-medium text-gray-700 dark:text-gray-400">
+            Fold &amp; glue is recommended for home printers.
+          </p>
+          <button
+            onClick={handlePaperExport}
+            disabled={extractedWords.length === 0 || paperExporting}
+            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border bg-paper-card px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red disabled:opacity-40 dark:border-paper-borderDark dark:bg-paper-cardDark dark:text-white"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            <span>{paperExporting ? 'Rendering PDF...' : 'Generate paper flashcards'}</span>
+          </button>
+        </div>
+        {paperStatus && (
+          <p className="mt-2 text-right text-xs font-medium text-gray-700 dark:text-gray-400">
+            {paperStatus}
+          </p>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-paper-border bg-paper-card p-4 shadow-soft dark:border-paper-borderDark dark:bg-paper-cardDark sm:p-5">
+        <div className="mb-4">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-chinese-ink dark:text-white">
+            <span>🖼️</span> Poster generator
+          </h3>
+          <p className="mt-1 text-xs font-medium text-gray-700 dark:text-gray-400">
+            Create a scalable white-background poster from the extracted vocabulary.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap gap-4 text-xs font-semibold text-chinese-ink dark:text-gray-100">
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -457,6 +464,14 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
               Include definitions
             </label>
           </div>
+          <button
+            onClick={handlePosterExport}
+            disabled={extractedWords.length === 0}
+            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border bg-paper-card px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red disabled:opacity-40 dark:border-paper-borderDark dark:bg-paper-cardDark dark:text-white"
+          >
+            <FileImage className="h-3.5 w-3.5" />
+            <span>Generate poster</span>
+          </button>
         </div>
       </div>
 
