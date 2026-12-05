@@ -8,14 +8,21 @@ import { getHskBadgeClasses } from '../lib/hskHelper';
 import {
   type CardOrientation,
   type CardSize,
+  createPaperFlashcardPreviewSvg,
   type DuplexFlip,
   generatePaperFlashcardPdf,
+  getPaperFlashcardCapacity,
   type PaperSize,
   type PrintMethod,
 } from '../lib/paperFlashcards';
 import { type SegmentationMode, segmentText } from '../lib/segmentation';
 import type { TonePalette } from '../lib/toneHelper';
-import { downloadPosterSvg } from './PosterGenerator';
+import {
+  createPosterSvg,
+  downloadPosterPng,
+  downloadPosterSvgFile,
+  type PosterSvg,
+} from './PosterGenerator';
 
 interface TextToDeckProps {
   tonePalette: TonePalette;
@@ -46,10 +53,47 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const [cardSize, setCardSize] = useState<CardSize>('index3x5');
   const [cardOrientation, setCardOrientation] = useState<CardOrientation>('horizontal');
   const [printMethod, setPrintMethod] = useState<PrintMethod>('fold');
+  const [cardsPerPage, setCardsPerPage] = useState<number>(4);
   const [posterPinyin, setPosterPinyin] = useState<boolean>(true);
   const [posterDefinitions, setPosterDefinitions] = useState<boolean>(true);
+  const [poster, setPoster] = useState<PosterSvg | null>(null);
+  const [paperPreviewSvg, setPaperPreviewSvg] = useState<string | null>(null);
+  const [paperPdf, setPaperPdf] = useState<Uint8Array | null>(null);
   const [paperExporting, setPaperExporting] = useState<boolean>(false);
   const [paperStatus, setPaperStatus] = useState<string>('');
+  const [posterUrl, setPosterUrl] = useState<string | null>(null);
+  const [paperPreviewUrl, setPaperPreviewUrl] = useState<string | null>(null);
+
+  const paperCapacity = getPaperFlashcardCapacity(
+    paperSize,
+    cardSize,
+    printMethod,
+    cardOrientation,
+  );
+
+  useEffect(() => {
+    setCardsPerPage((current) => Math.min(current, paperCapacity));
+  }, [paperCapacity]);
+
+  useEffect(() => {
+    if (!poster) {
+      setPosterUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([poster.markup], { type: 'image/svg+xml' }));
+    setPosterUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [poster]);
+
+  useEffect(() => {
+    if (!paperPreviewSvg) {
+      setPaperPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([paperPreviewSvg], { type: 'image/svg+xml' }));
+    setPaperPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [paperPreviewSvg]);
 
   useEffect(() => {
     return dictionaryService.subscribeStatus(setDictStatus);
@@ -110,10 +154,17 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
 
   const handlePosterExport = () => {
     if (extractedWords.length === 0) return;
-    downloadPosterSvg(extractedWords, 'poster_hanziToAnki.svg', {
-      includePinyin: posterPinyin,
-      includeDefinitions: posterDefinitions,
-    });
+    setPoster(
+      createPosterSvg(extractedWords, {
+        includePinyin: posterPinyin,
+        includeDefinitions: posterDefinitions,
+      }),
+    );
+  };
+
+  const handlePosterSvgDownload = () => {
+    if (!poster) return;
+    downloadPosterSvgFile(poster, 'poster_hanziToAnki.svg');
   };
 
   const handlePaperExport = async () => {
@@ -132,12 +183,24 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
         cardSize,
         printMethod,
         cardOrientation,
+        cardsPerPage,
       );
-      downloadFile(pdf, 'paper-flashcards_hanziToAnki.pdf', 'application/pdf');
+      setPaperPdf(pdf);
+      setPaperPreviewSvg(
+        createPaperFlashcardPreviewSvg(
+          extractedWords.slice(0, cardsPerPage),
+          paperSize,
+          duplexFlip,
+          cardSize,
+          printMethod,
+          cardOrientation,
+          cardsPerPage,
+        ),
+      );
       setPaperStatus(
         printMethod === 'fold'
-          ? 'PDF ready: print one-sided at 100%, then fold and glue.'
-          : 'PDF ready: print it double-sided without scaling.',
+          ? 'Preview ready. Print the downloaded PDF one-sided at 100%, then fold and glue.'
+          : 'Preview ready. Print the downloaded PDF double-sided without scaling.',
       );
     } catch (error) {
       setPaperStatus(
@@ -146,6 +209,10 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
     } finally {
       setPaperExporting(false);
     }
+  };
+
+  const handlePaperPdfDownload = () => {
+    if (paperPdf) downloadFile(paperPdf, 'paper-flashcards_hanziToAnki.pdf', 'application/pdf');
   };
 
   return (
@@ -428,6 +495,21 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
               <option value="short">Short edge</option>
             </select>
           </label>
+          <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
+            Cards per page
+            <select
+              id="cards-per-page-select"
+              value={cardsPerPage}
+              onChange={(e) => setCardsPerPage(Number(e.target.value))}
+              className="mt-1.5 w-full rounded-xl border border-paper-border bg-paper-light p-2.5 text-xs font-semibold text-chinese-ink outline-none focus:ring-1 focus:ring-chinese-red dark:border-paper-borderDark dark:bg-paper-dark dark:text-white"
+            >
+              {Array.from({ length: paperCapacity }, (_, index) => index + 1).map((count) => (
+                <option key={count} value={count}>
+                  {count}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-paper-border pt-4 dark:border-paper-borderDark">
           <p className="text-xs font-medium text-gray-700 dark:text-gray-400">
@@ -439,13 +521,31 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border bg-paper-card px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red disabled:opacity-40 dark:border-paper-borderDark dark:bg-paper-cardDark dark:text-white"
           >
             <FileDown className="h-3.5 w-3.5" />
-            <span>{paperExporting ? 'Rendering PDF...' : 'Generate paper flashcards'}</span>
+            <span>{paperExporting ? 'Rendering preview...' : 'Generate preview'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handlePaperPdfDownload}
+            disabled={!paperPdf || paperExporting}
+            className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border bg-paper-card px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red disabled:opacity-40 dark:border-paper-borderDark dark:bg-paper-cardDark dark:text-white"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Download PDF</span>
           </button>
         </div>
         {paperStatus && (
           <p className="mt-2 text-right text-xs font-medium text-gray-700 dark:text-gray-400">
             {paperStatus}
           </p>
+        )}
+        {paperPreviewUrl && (
+          <div className="mt-4 overflow-auto rounded-xl border border-paper-border bg-gray-100 p-3 dark:border-paper-borderDark dark:bg-gray-800">
+            <img
+              src={paperPreviewUrl}
+              alt="Preview of generated paper flashcards"
+              className="mx-auto h-auto max-h-[32rem] w-full object-contain shadow-lg"
+            />
+          </div>
         )}
       </div>
 
@@ -485,9 +585,38 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border bg-paper-card px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red disabled:opacity-40 dark:border-paper-borderDark dark:bg-paper-cardDark dark:text-white"
           >
             <FileImage className="h-3.5 w-3.5" />
-            <span>Generate poster</span>
+            <span>Generate preview</span>
           </button>
         </div>
+        {posterUrl && poster && (
+          <div className="mt-4 overflow-auto rounded-xl border border-paper-border bg-gray-100 p-3 dark:border-paper-borderDark dark:bg-gray-800">
+            <img
+              src={posterUrl}
+              alt="Generated Chinese vocabulary poster"
+              className="mx-auto h-auto max-h-[32rem] w-full object-contain bg-white shadow-lg"
+            />
+          </div>
+        )}
+        {poster && (
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-paper-border pt-4 dark:border-paper-borderDark">
+            <button
+              type="button"
+              onClick={handlePosterSvgDownload}
+              className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red dark:border-paper-borderDark dark:text-white"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download SVG
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadPosterPng(poster, 'poster_hanziToAnki.png')}
+              className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red dark:border-paper-borderDark dark:text-white"
+            >
+              <FileImage className="h-3.5 w-3.5" />
+              Download PNG
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Results Table */}

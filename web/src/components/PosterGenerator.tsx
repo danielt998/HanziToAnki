@@ -110,6 +110,32 @@ export function downloadPosterSvg(
   downloadBlob(new Blob([poster.markup], { type: 'image/svg+xml' }), filename);
 }
 
+export function downloadPosterSvgFile(poster: PosterSvg, filename = 'hanzi-poster.svg'): void {
+  downloadBlob(new Blob([poster.markup], { type: 'image/svg+xml' }), filename);
+}
+
+export function downloadPosterPng(poster: PosterSvg, filename = 'hanzi-poster.png'): void {
+  const image = new Image();
+  const url = URL.createObjectURL(new Blob([poster.markup], { type: 'image/svg+xml' }));
+  image.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = poster.width;
+    canvas.height = poster.height;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      URL.revokeObjectURL(url);
+      return;
+    }
+    context.drawImage(image, 0, 0);
+    canvas.toBlob((blob) => {
+      URL.revokeObjectURL(url);
+      if (blob) downloadBlob(blob, filename);
+    }, 'image/png');
+  };
+  image.onerror = () => URL.revokeObjectURL(url);
+  image.src = url;
+}
+
 export function PosterGenerator() {
   const [text, setText] = useState('');
   const [poster, setPoster] = useState<PosterSvg | null>(null);
@@ -165,29 +191,7 @@ export function PosterGenerator() {
 
   function downloadPng() {
     if (!poster) return;
-    const image = new Image();
-    const url = URL.createObjectURL(new Blob([poster.markup], { type: 'image/svg+xml' }));
-    image.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = poster.width;
-      canvas.height = poster.height;
-      const context = canvas.getContext('2d');
-      if (!context) {
-        URL.revokeObjectURL(url);
-        setStatus('PNG export is not supported by this browser.');
-        return;
-      }
-      context.drawImage(image, 0, 0);
-      canvas.toBlob((blob) => {
-        URL.revokeObjectURL(url);
-        if (blob) downloadBlob(blob, 'hanzi-poster.png');
-      }, 'image/png');
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      setStatus('The poster could not be exported as PNG.');
-    };
-    image.src = url;
+    downloadPosterPng(poster);
   }
 
   return (

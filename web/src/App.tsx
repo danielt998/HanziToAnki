@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { ClipboardReader } from './components/ClipboardReader';
 import { FlashcardTuner } from './components/FlashcardTuner';
 import { type ActiveTab, Navbar } from './components/Navbar';
-import { PosterGenerator } from './components/PosterGenerator';
 import { SettingsModal } from './components/SettingsModal';
 import { TextToDeck } from './components/TextToDeck';
 import { type DictStatus, dictionaryService } from './lib/dictionary';
@@ -76,7 +75,6 @@ export const App: React.FC = () => {
             {activeTab === 'reader' && (
               <ClipboardReader tonePalette={tonePalette} colorHanziGlyphs={colorHanziGlyphs} />
             )}
-            {activeTab === 'poster' && <PosterGenerator />}
           </>
         )}
       </main>

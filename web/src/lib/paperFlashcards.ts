@@ -54,6 +54,7 @@ function getCardLayout(
   cardSize: CardSize,
   orientation: CardOrientation,
   printMethod: PrintMethod,
+  cardsPerPage?: number,
 ): CardLayout {
   const baseDimensions = CARD_SIZES[cardSize];
   const dimensions =
@@ -61,21 +62,28 @@ function getCardLayout(
       ? baseDimensions
       : { width: baseDimensions.height, height: baseDimensions.width };
   const templateHeight = printMethod === 'fold' ? dimensions.height * 2 : dimensions.height;
-  const cardsPerRow = Math.max(
+  const maxCardsPerRow = Math.max(
     1,
     Math.floor(
       (pageSize.width - 2 * MIN_PAGE_GAP + MIN_PAGE_GAP) / (dimensions.width + MIN_PAGE_GAP),
     ),
   );
-  const cardsPerColumn = Math.max(
+  const maxCardsPerColumn = Math.max(
     1,
     Math.floor(
       (pageSize.height - 2 * MIN_PAGE_GAP + MIN_PAGE_GAP) / (templateHeight + MIN_PAGE_GAP),
     ),
   );
+  const maxCardsPerPage = maxCardsPerRow * maxCardsPerColumn;
+  const requestedCards = Math.min(
+    maxCardsPerPage,
+    Math.max(1, Math.floor(cardsPerPage ?? maxCardsPerPage)),
+  );
+  const cardsPerRow = Math.min(maxCardsPerRow, requestedCards);
+  const cardsPerColumn = Math.ceil(requestedCards / cardsPerRow);
   const horizontalGap = (pageSize.width - cardsPerRow * dimensions.width) / (cardsPerRow + 1);
   const verticalGap = (pageSize.height - cardsPerColumn * templateHeight) / (cardsPerColumn + 1);
-  const positions = Array.from({ length: cardsPerRow * cardsPerColumn }, (_, index) => {
+  const positions = Array.from({ length: requestedCards }, (_, index) => {
     const column = index % cardsPerRow;
     const row = Math.floor(index / cardsPerRow);
     return {
@@ -176,8 +184,9 @@ function createDuplexPageSvg(
   duplexFlip: DuplexFlip,
   cardSize: CardSize,
   orientation: CardOrientation,
+  cardsPerPage?: number,
 ): string {
-  const layout = getCardLayout(pageSize, cardSize, orientation, 'duplex');
+  const layout = getCardLayout(pageSize, cardSize, orientation, 'duplex', cardsPerPage);
   const content = layout.positions
     .map((position, index) => {
       const cardPosition = front
@@ -194,8 +203,9 @@ function createFoldPageSvg(
   pageSize: PageSize,
   cardSize: CardSize,
   orientation: CardOrientation,
+  cardsPerPage?: number,
 ): string {
-  const layout = getCardLayout(pageSize, cardSize, orientation, 'fold');
+  const layout = getCardLayout(pageSize, cardSize, orientation, 'fold', cardsPerPage);
   const content = layout.positions
     .map((position, index) => {
       const backPosition = {
@@ -251,18 +261,28 @@ export async function generatePaperFlashcardPdf(
   cardSize: CardSize = 'index3x5',
   printMethod: PrintMethod = 'fold',
   orientation: CardOrientation = 'horizontal',
+  cardsPerPage?: number,
 ): Promise<Uint8Array> {
   const { PDFDocument } = await import('pdf-lib');
   const pageSize = PAGE_SIZES[paperSize];
   const pdf = await PDFDocument.create();
-  const cardCount = getCardLayout(pageSize, cardSize, orientation, printMethod).positions.length;
+  const cardCount = getCardLayout(pageSize, cardSize, orientation, printMethod, cardsPerPage)
+    .positions.length;
 
   for (let start = 0; start < entries.length; start += cardCount) {
     const pageEntries = entries.slice(start, start + cardCount);
     const pageSvg =
       printMethod === 'fold'
-        ? createFoldPageSvg(pageEntries, pageSize, cardSize, orientation)
-        : createDuplexPageSvg(pageEntries, pageSize, true, duplexFlip, cardSize, orientation);
+        ? createFoldPageSvg(pageEntries, pageSize, cardSize, orientation, cardsPerPage)
+        : createDuplexPageSvg(
+            pageEntries,
+            pageSize,
+            true,
+            duplexFlip,
+            cardSize,
+            orientation,
+            cardsPerPage,
+          );
     const pagePng = await svgToPng(pageSvg);
     const page = pdf.addPage([pageSize.width, pageSize.height]);
     const image = await pdf.embedPng(pagePng);
@@ -281,6 +301,7 @@ export async function generatePaperFlashcardPdf(
         duplexFlip,
         cardSize,
         orientation,
+        cardsPerPage,
       );
       const backPng = await svgToPng(backSvg);
       const backPage = pdf.addPage([pageSize.width, pageSize.height]);
@@ -295,4 +316,28 @@ export async function generatePaperFlashcardPdf(
   }
 
   return pdf.save();
+}
+
+export function getPaperFlashcardCapacity(
+  paperSize: PaperSize,
+  cardSize: CardSize,
+  printMethod: PrintMethod,
+  orientation: CardOrientation,
+): number {
+  return getCardLayout(PAGE_SIZES[paperSize], cardSize, orientation, printMethod).positions.length;
+}
+
+export function createPaperFlashcardPreviewSvg(
+  entries: DictEntry[],
+  paperSize: PaperSize,
+  duplexFlip: DuplexFlip = 'long',
+  cardSize: CardSize = 'index3x5',
+  printMethod: PrintMethod = 'fold',
+  orientation: CardOrientation = 'horizontal',
+  cardsPerPage?: number,
+): string {
+  const pageSize = PAGE_SIZES[paperSize];
+  return printMethod === 'fold'
+    ? createFoldPageSvg(entries, pageSize, cardSize, orientation, cardsPerPage)
+    : createDuplexPageSvg(entries, pageSize, true, duplexFlip, cardSize, orientation, cardsPerPage);
 }
