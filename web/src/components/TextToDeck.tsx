@@ -7,11 +7,10 @@ import { type DictStatus, dictionaryService } from '../lib/dictionary';
 import { getHskBadgeClasses } from '../lib/hskHelper';
 import {
   type CardOrientation,
-  type CardSize,
   createPaperFlashcardPreviewSvg,
   type DuplexFlip,
   generatePaperFlashcardPdf,
-  getPaperFlashcardCapacity,
+  getPaperFlashcardOptions,
   type PaperSize,
   type PrintMethod,
 } from '../lib/paperFlashcards';
@@ -50,7 +49,6 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const [copied, setCopied] = useState<boolean>(false);
   const [paperSize, setPaperSize] = useState<PaperSize>('letter');
   const [duplexFlip, setDuplexFlip] = useState<DuplexFlip>('long');
-  const [cardSize, setCardSize] = useState<CardSize>('index3x5');
   const [cardOrientation, setCardOrientation] = useState<CardOrientation>('horizontal');
   const [printMethod, setPrintMethod] = useState<PrintMethod>('fold');
   const [cardsPerPage, setCardsPerPage] = useState<number>(4);
@@ -64,16 +62,13 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const [paperPreviewUrl, setPaperPreviewUrl] = useState<string | null>(null);
 
-  const paperCapacity = getPaperFlashcardCapacity(
-    paperSize,
-    cardSize,
-    printMethod,
-    cardOrientation,
-  );
+  const paperPageOptions = getPaperFlashcardOptions();
 
   useEffect(() => {
-    setCardsPerPage((current) => Math.min(current, paperCapacity));
-  }, [paperCapacity]);
+    setCardsPerPage((current) =>
+      paperPageOptions.includes(current) ? current : (paperPageOptions.at(-1) ?? 1),
+    );
+  }, [paperPageOptions]);
 
   useEffect(() => {
     if (!poster) {
@@ -180,7 +175,6 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
         extractedWords,
         paperSize,
         duplexFlip,
-        cardSize,
         printMethod,
         cardOrientation,
         cardsPerPage,
@@ -191,7 +185,6 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
           extractedWords.slice(0, cardsPerPage),
           paperSize,
           duplexFlip,
-          cardSize,
           printMethod,
           cardOrientation,
           cardsPerPage,
@@ -432,20 +425,7 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             Choose a card layout and a safe one-sided fold-and-glue or duplex printing method.
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
-            Card Size
-            <select
-              id="card-size-select"
-              value={cardSize}
-              onChange={(e) => setCardSize(e.target.value as CardSize)}
-              className="mt-1.5 w-full rounded-xl border border-paper-border bg-paper-light p-2.5 text-xs font-semibold text-chinese-ink outline-none focus:ring-1 focus:ring-chinese-red dark:border-paper-borderDark dark:bg-paper-dark dark:text-white"
-            >
-              <option value="index3x5">3×5 Index Card</option>
-              <option value="business">Business Card</option>
-              <option value="postcard">Postcard</option>
-            </select>
-          </label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
             Orientation
             <select
@@ -503,7 +483,7 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
               onChange={(e) => setCardsPerPage(Number(e.target.value))}
               className="mt-1.5 w-full rounded-xl border border-paper-border bg-paper-light p-2.5 text-xs font-semibold text-chinese-ink outline-none focus:ring-1 focus:ring-chinese-red dark:border-paper-borderDark dark:bg-paper-dark dark:text-white"
             >
-              {Array.from({ length: paperCapacity }, (_, index) => index + 1).map((count) => (
+              {paperPageOptions.map((count) => (
                 <option key={count} value={count}>
                   {count}
                 </option>
