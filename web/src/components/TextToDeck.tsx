@@ -17,7 +17,7 @@ import {
 import { type SegmentationMode, segmentText } from '../lib/segmentation';
 import type { TonePalette } from '../lib/toneHelper';
 import {
-  createPosterSvg,
+  createPosterSvgs,
   downloadPosterPng,
   downloadPosterSvgFile,
   type PosterSvg,
@@ -54,11 +54,12 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   const [cardsPerPage, setCardsPerPage] = useState<number>(4);
   const [posterPinyin, setPosterPinyin] = useState<boolean>(true);
   const [posterDefinitions, setPosterDefinitions] = useState<boolean>(true);
-  const [poster, setPoster] = useState<PosterSvg | null>(null);
+  const [posterSplitSlots, setPosterSplitSlots] = useState<number>(0);
+  const [posters, setPosters] = useState<PosterSvg[]>([]);
   const [paperPreviewSvg, setPaperPreviewSvg] = useState<string | null>(null);
   const [paperExporting, setPaperExporting] = useState<boolean>(false);
   const [paperStatus, setPaperStatus] = useState<string>('');
-  const [posterUrl, setPosterUrl] = useState<string | null>(null);
+  const [posterUrls, setPosterUrls] = useState<string[]>([]);
   const [paperPreviewUrl, setPaperPreviewUrl] = useState<string | null>(null);
 
   const paperPageOptions = getPaperFlashcardOptions();
@@ -70,14 +71,20 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
   }, [paperPageOptions]);
 
   useEffect(() => {
-    if (!poster) {
-      setPosterUrl(null);
+    if (posters.length === 0) {
+      setPosterUrls([]);
       return;
     }
-    const url = URL.createObjectURL(new Blob([poster.markup], { type: 'image/svg+xml' }));
-    setPosterUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [poster]);
+    const urls = posters.map((poster) =>
+      URL.createObjectURL(new Blob([poster.markup], { type: 'image/svg+xml' })),
+    );
+    setPosterUrls(urls);
+    return () => {
+      urls.forEach((url) => {
+        URL.revokeObjectURL(url);
+      });
+    };
+  }, [posters]);
 
   useEffect(() => {
     if (!paperPreviewSvg) {
@@ -148,17 +155,23 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
 
   const handlePosterExport = () => {
     if (extractedWords.length === 0) return;
-    setPoster(
-      createPosterSvg(extractedWords, {
-        includePinyin: posterPinyin,
-        includeDefinitions: posterDefinitions,
-      }),
+    setPosters(
+      createPosterSvgs(
+        extractedWords,
+        {
+          includePinyin: posterPinyin,
+          includeDefinitions: posterDefinitions,
+        },
+        posterSplitSlots,
+      ),
     );
   };
 
-  const handlePosterSvgDownload = () => {
-    if (!poster) return;
-    downloadPosterSvgFile(poster, 'poster_hanziToAnki.svg');
+  const handlePosterSvgDownload = (poster: PosterSvg, index: number) => {
+    downloadPosterSvgFile(
+      poster,
+      `poster_hanziToAnki${posters.length > 1 ? `_${index + 1}` : ''}.svg`,
+    );
   };
 
   const handlePaperPreview = () => {
@@ -559,6 +572,20 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
               Include definitions
             </label>
           </div>
+          <label className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-400">
+            Split posters
+            <select
+              id="poster-split-select"
+              value={posterSplitSlots}
+              onChange={(event) => setPosterSplitSlots(Number(event.target.value))}
+              className="mt-1.5 rounded-xl border border-paper-border bg-paper-light p-2.5 text-xs font-semibold text-chinese-ink outline-none focus:ring-1 focus:ring-chinese-red dark:border-paper-borderDark dark:bg-paper-dark dark:text-white"
+            >
+              <option value={0}>Single poster</option>
+              <option value={20}>Up to 20 words</option>
+              <option value={40}>Up to 40 words</option>
+              <option value={60}>Up to 60 words</option>
+            </select>
+          </label>
           <button
             onClick={handlePosterExport}
             disabled={extractedWords.length === 0}
@@ -568,33 +595,46 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
             <span>Generate preview</span>
           </button>
         </div>
-        {posterUrl && poster && (
-          <div className="mt-4 overflow-auto rounded-xl border border-paper-border bg-gray-100 p-3 dark:border-paper-borderDark dark:bg-gray-800">
-            <img
-              src={posterUrl}
-              alt="Generated Chinese vocabulary poster"
-              className="mx-auto h-auto max-h-[32rem] w-full object-contain bg-white shadow-lg"
-            />
-          </div>
-        )}
-        {poster && (
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-paper-border pt-4 dark:border-paper-borderDark">
-            <button
-              type="button"
-              onClick={handlePosterSvgDownload}
-              className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red dark:border-paper-borderDark dark:text-white"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download SVG
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadPosterPng(poster, 'poster_hanziToAnki.png')}
-              className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red dark:border-paper-borderDark dark:text-white"
-            >
-              <FileImage className="h-3.5 w-3.5" />
-              Download PNG
-            </button>
+        {posterUrls.length > 0 && (
+          <div className="mt-4 space-y-4">
+            {posterUrls.map((url, index) => (
+              <div
+                key={url}
+                className="overflow-auto rounded-xl border border-paper-border bg-gray-100 p-3 dark:border-paper-borderDark dark:bg-gray-800"
+              >
+                <p className="mb-2 text-xs font-bold text-gray-700 dark:text-gray-300">
+                  Poster {index + 1} of {posterUrls.length}
+                </p>
+                <img
+                  src={url}
+                  alt={`Generated Chinese vocabulary poster ${index + 1}`}
+                  className="mx-auto h-auto max-h-[32rem] w-full object-contain bg-white shadow-lg"
+                />
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-paper-border pt-3 dark:border-paper-borderDark">
+                  <button
+                    type="button"
+                    onClick={() => handlePosterSvgDownload(posters[index], index)}
+                    className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red dark:border-paper-borderDark dark:text-white"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download SVG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadPosterPng(
+                        posters[index],
+                        `poster_hanziToAnki${posters.length > 1 ? `_${index + 1}` : ''}.png`,
+                      )
+                    }
+                    className="flex min-h-11 items-center gap-1.5 rounded-xl border border-paper-border px-4 py-2 text-xs font-bold text-chinese-ink transition hover:border-chinese-red hover:text-chinese-red dark:border-paper-borderDark dark:text-white"
+                  >
+                    <FileImage className="h-3.5 w-3.5" />
+                    Download PNG
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

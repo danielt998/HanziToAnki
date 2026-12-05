@@ -94,6 +94,32 @@ export function createPosterSvg(
   return { markup, width: width * OUTPUT_SCALE, height: height * OUTPUT_SCALE };
 }
 
+export function createPosterSvgs(
+  entries: DictEntry[],
+  options: PosterOptions = { includePinyin: true, includeDefinitions: true },
+  maxSlotsPerPoster?: number,
+): PosterSvg[] {
+  if (!maxSlotsPerPoster || maxSlotsPerPoster <= 0) {
+    return [createPosterSvg(entries, options)];
+  }
+
+  const chunks: DictEntry[][] = [];
+  let chunk: DictEntry[] = [];
+  let slots = 0;
+  for (const entry of entries) {
+    const entrySlots = slotCount(entry.simplified);
+    if (chunk.length > 0 && slots + entrySlots > maxSlotsPerPoster) {
+      chunks.push(chunk);
+      chunk = [];
+      slots = 0;
+    }
+    chunk.push(entry);
+    slots += entrySlots;
+  }
+  if (chunk.length > 0 || chunks.length === 0) chunks.push(chunk);
+  return chunks.map((chunkEntries) => createPosterSvg(chunkEntries, options));
+}
+
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
