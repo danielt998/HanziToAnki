@@ -1,7 +1,7 @@
-import { BookOpen, Layers, Moon, Settings, Sliders, Sun } from 'lucide-react';
+import { BookOpen, FileImage, Layers, Moon, Settings, Sliders, Sun } from 'lucide-react';
 import type React from 'react';
 
-export type ActiveTab = 'text-to-deck' | 'tuner' | 'reader';
+export type ActiveTab = 'text-to-deck' | 'tuner' | 'reader' | 'poster';
 
 interface NavbarProps {
   activeTab: ActiveTab;
@@ -22,6 +22,12 @@ const NAV_TABS: NavTabConfig[] = [
   { id: 'text-to-deck', desktopLabel: 'Text to Deck', mobileLabel: 'Creator', icon: Layers },
   { id: 'tuner', desktopLabel: 'Flashcard Tuner', mobileLabel: 'Tuner', icon: Sliders },
   { id: 'reader', desktopLabel: 'Clip Reader', mobileLabel: 'Reader', icon: BookOpen },
+  {
+    id: 'poster',
+    desktopLabel: 'Poster Generator',
+    mobileLabel: 'Poster Generator',
+    icon: FileImage,
+  },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({

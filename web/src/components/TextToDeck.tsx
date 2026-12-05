@@ -1,5 +1,5 @@
 import confetti from 'canvas-confetti';
-import { Check, Copy, Download, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, FileImage, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { downloadFile, generateAnkiTsv, type HanziExportType } from '../lib/ankiExporter';
@@ -7,6 +7,7 @@ import { type DictStatus, dictionaryService } from '../lib/dictionary';
 import { getHskBadgeClasses } from '../lib/hskHelper';
 import { type SegmentationMode, segmentText } from '../lib/segmentation';
 import type { TonePalette } from '../lib/toneHelper';
+import { downloadPosterSvg } from './PosterGenerator';
 
 interface TextToDeckProps {
   tonePalette: TonePalette;
@@ -88,6 +89,11 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
     navigator.clipboard.writeText(tsv);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handlePosterExport = () => {
+    if (extractedWords.length === 0) return;
+    downloadPosterSvg(extractedWords, 'poster_hanziToAnki.svg');
   };
 
   return (
@@ -294,6 +300,14 @@ export const TextToDeck: React.FC<TextToDeckProps> = ({
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export Anki Deck</span>
+          </button>
+          <button
+            onClick={handlePosterExport}
+            disabled={extractedWords.length === 0}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-paper-border dark:border-paper-borderDark bg-paper-card dark:bg-paper-cardDark hover:border-chinese-red hover:text-chinese-red text-chinese-ink dark:text-white disabled:opacity-40 transition"
+          >
+            <FileImage className="w-3.5 h-3.5" />
+            <span>Export Poster</span>
           </button>
         </div>
       </div>
